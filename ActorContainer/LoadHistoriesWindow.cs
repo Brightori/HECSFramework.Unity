@@ -14,7 +14,7 @@ using static HECSFramework.Unity.EntityContainer;
 
 public class LoadHistoriesWindow : OdinEditorWindow
 {
-    [ShowInInspector, ValueDropdown("ShowHistories", IsUniqueList = false)]
+    [NonSerialized, ShowInInspector, ValueDropdown("ShowHistories", IsUniqueList = false)]
     public DateTime? history = null;
 
     private List<History> histories = new List<History>();

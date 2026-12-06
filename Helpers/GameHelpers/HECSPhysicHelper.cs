@@ -52,7 +52,13 @@ namespace Systems
             entity = null;
             var dist = float.MaxValue;
 
+#if UNITY_6000_0_OR_NEWER
+            var filter = new ContactFilter2D { useTriggers = Physics2D.queriesHitTriggers };
+            filter.SetLayerMask(layermask);
+            var amount = Physics2D.OverlapCircle(fromPosition, radius, filter, colliders);
+#else
             var amount = Physics2D.OverlapCircleNonAlloc(fromPosition, radius, colliders, layermask);
+#endif
 
             for (int i = 0; i < amount; i++)
             {

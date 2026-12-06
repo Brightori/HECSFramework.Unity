@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using HECSFramework.Core.Generator;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEngine;
 
 namespace HECSFramework.Unity.Editor
@@ -87,8 +88,8 @@ namespace HECSFramework.Unity.Editor
                 return;
             }
 
-            var buildTarget = EditorUserBuildSettings.selectedBuildTargetGroup;
-            string defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(buildTarget);
+            var buildTarget = NamedBuildTarget.FromBuildTargetGroup(EditorUserBuildSettings.selectedBuildTargetGroup);
+            string defines = PlayerSettings.GetScriptingDefineSymbols(buildTarget);
 
             // Проверяем, есть ли уже такой define
             var list = defines.Split(';').ToList();
@@ -102,7 +103,7 @@ namespace HECSFramework.Unity.Editor
             list.Add(define);
             string newDefines = string.Join(";", list);
 
-            PlayerSettings.SetScriptingDefineSymbolsForGroup(buildTarget, newDefines);
+            PlayerSettings.SetScriptingDefineSymbols(buildTarget, newDefines);
 
             Debug.Log($"Define '{define}' добавлен");
         }

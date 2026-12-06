@@ -22,6 +22,7 @@ namespace Components
         private List<InputActionSettings> inputActionSettings = new List<InputActionSettings>();
 
         public InputActionAsset Actions=> actions;
+        [NonSerialized]
         public ReadonlyList<InputActionSettings> InputActionSettings;
 
         protected override void ConstructorCall()

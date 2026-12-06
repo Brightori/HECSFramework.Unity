@@ -19,10 +19,13 @@ namespace Components
         [IdentifierDropDown(nameof(CounterIdentifierContainer))]
         public int Identifier;
 
+        [NonSerialized]
         [Field(0)]
         public HashSet<QuestStageInfo> CompletedStages = new HashSet<QuestStageInfo>();
+        [NonSerialized]
         [Field(1)]
         public HashSet<QuestGroupInfo> CompletedGroups = new HashSet<QuestGroupInfo>();
+        [NonSerialized]
         [Field(2)]
         public HashSet<QuestDataInfo> CompletedQuests = new HashSet<QuestDataInfo>();
 

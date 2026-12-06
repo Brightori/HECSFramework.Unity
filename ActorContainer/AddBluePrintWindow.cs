@@ -13,7 +13,7 @@ namespace HECSFramework.Unity
 {
     public class AddBluePrintWindow : OdinEditorWindow
     {
-        [Searchable, HideReferenceObjectPicker]
+        [NonSerialized, ShowInInspector, Searchable, HideReferenceObjectPicker]
         public List<ActorContainerNode> bluePrints = new List<ActorContainerNode>(64);
 
         public void Init(List<EntityContainer> actorContainers, TypeOfBluePrint typeOfBluePrint)

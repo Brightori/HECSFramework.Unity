@@ -14,13 +14,17 @@ namespace Components
     [Documentation(Doc.Quests, "here we hold active quests and active hierarchy of quests")]
     public sealed partial class QuestsStateComponent : BaseComponent, IBeforeSerializationComponent, IAfterSerializationComponent, ISavebleComponent, IDirty, IWorldSingleComponent
     {
+        [NonSerialized]
         [Field(0)]
         public HashSet<QuestStageInfo> ActiveStages = new HashSet<QuestStageInfo>();
+        [NonSerialized]
         [Field(1)]
         public HashSet<QuestGroupInfo> ActiveGroups = new HashSet<QuestGroupInfo>();
 
+        [NonSerialized]
         public HashSet<Entity> ActiveQuests = new HashSet<Entity>();
 
+        [NonSerialized]
         public HashSet<int> StartingQuests = new HashSet<int>();
 
         [Field(2)]

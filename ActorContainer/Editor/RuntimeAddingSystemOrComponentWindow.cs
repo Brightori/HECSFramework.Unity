@@ -9,7 +9,7 @@ namespace HECSFramework.HECS.Unity.ActorContainer
 {
     public class RuntimeAddingSystemOrComponentWindow : OdinEditorWindow
     {
-        [Searchable, HideReferenceObjectPicker]
+        [NonSerialized, ShowInInspector, Searchable, HideReferenceObjectPicker]
         public List<BaseNode> bluePrints = new(64);
 
         public void Init(List<Entity> entities, TypeOfBluePrint type)

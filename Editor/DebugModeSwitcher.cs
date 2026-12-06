@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Build;
 
 namespace HECSFramework.Unity.Editor
 {
@@ -68,7 +69,7 @@ namespace HECSFramework.Unity.Editor
 
         private static void SetDefines(BuildTargetGroup target, string mode)
         {
-            string existingDefines = PlayerSettings.GetScriptingDefineSymbolsForGroup(BuildTargetGroup.Standalone);
+            string existingDefines = PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Standalone);
             var existingDefinesList = existingDefines.Split(';').ToList();
             existingDefinesList.Remove("DeveloperMode");
             existingDefinesList.Remove("ModifyMode");
@@ -76,7 +77,7 @@ namespace HECSFramework.Unity.Editor
             existingDefinesList.Add(mode);
             var newDefines = string.Join(";", existingDefinesList);
             if (string.Equals(newDefines, existingDefines)) return;
-            PlayerSettings.SetScriptingDefineSymbolsForGroup(BuildTargetGroup.Standalone, newDefines);
+            PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.Standalone, newDefines);
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HECSFramework.Core;
 using Sirenix.OdinInspector;
@@ -9,7 +10,7 @@ namespace HECSFramework.Unity
 {
     public class ShowLoadedAssetsWindow : OdinEditorWindow
     {
-        [Searchable]
+        [NonSerialized, ShowInInspector, Searchable]
         public List<AssetContainer> assets = new List<AssetContainer>(256);
 
         [MenuItem("HECS Options/Helpers/ShowLoadedAssetsWindow")]
