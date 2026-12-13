@@ -31,6 +31,10 @@ namespace HECSFramework.Unity.Generator
                 if (!Directory.Exists(Application.dataPath + pathToDirectory))
                     Directory.CreateDirectory(Application.dataPath + pathToDirectory);
 
+                //тот же текст не пишем: иначе каждый кодоген реимпортит файл и перекомпилирует проект
+                if (File.Exists(path) && File.ReadAllText(path) == data)
+                    return;
+
                 File.WriteAllText(path, data);
 
                 var sourceFile2 = path.Replace(Application.dataPath, "Assets");

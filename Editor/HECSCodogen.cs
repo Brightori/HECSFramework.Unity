@@ -340,6 +340,11 @@ public class HECSRoslynCodegen : OdinEditorWindow
             if (isServer)
                 return true;
 
+            //Documentation.cs собирается рефлексией по загруженным сборкам, поэтому идёт после
+            //Roslyn-прохода клиента: так файл обновляется каждым кодогеном, а не только из меню
+            Debug.Log("Generating documentation...");
+            HECSFramework.Unity.Generator.UnityProcessGeneration.CodogenDocumentation();
+
             //Debug.Log("Generating counters map...");
             //GenerateCountersMap.GenerateCountersMapFunc();
 
