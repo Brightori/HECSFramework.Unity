@@ -16,10 +16,20 @@ namespace Components
         [ValueDropdown(nameof(GetContainers))]
         protected EntityContainer[] containers;
 
+        //зовут на каждый вердикт постройки, призрак - каждый кадр: цикл без LINQ и замыкания
         public bool TryGetContainerByID(int index, out EntityContainer entityContainer)
         {
-            entityContainer = containers.FirstOrDefault(x => x.ContainerIndex == index);
-            return entityContainer != null;
+            for (var i = 0; i < containers.Length; i++)
+            {
+                if (containers[i] != null && containers[i].ContainerIndex == index)
+                {
+                    entityContainer = containers[i];
+                    return true;
+                }
+            }
+
+            entityContainer = null;
+            return false;
         }
 
         private IEnumerable<EntityContainer> GetContainers()
