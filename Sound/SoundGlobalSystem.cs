@@ -16,8 +16,13 @@ namespace Systems
         IReactGlobalCommand<PlaySoundCommand>,
         IReactGlobalCommand<StopSoundCommand>,
         IReactGlobalCommand<UpdateSoundOptionsCommand>,
-        IReactGlobalCommand<ChangeVolumeCommand>
+        IReactGlobalCommand<ChangeVolumeCommand>,
+        IReactGlobalCommand<CrossfadeMusicCommand>,
+        IRequestProvider<float, GetMusicLeftCommand>
     {
+        private const float PendingStartSeconds = 2f;
+        private const float CrossfadeOutOnPlaySound = 1f;
+
         [SerializeField] private AudioMixerGroup audioMixerGroup;
 
         public SoundVolumeComponent volumeComponent;
@@ -74,7 +79,7 @@ namespace Systems
             {
                 SoundSourceContainer soundSource = soundSources[i];
 
-                if (!soundSource.IsBusy)
+                if (!soundSource.IsBusy && !soundSource.IsPending && !soundSource.OnCrossfade)
                 {
                     var source = soundSource.AudioSource;
                     soundSource.IsRepeatable = playAudioCommand.IsRepeatable;
@@ -101,7 +106,10 @@ namespace Systems
 
                 if (soundSource.AudioType == SoundType.Music)
                 {
-                    soundSource.StopFade();
+                    if (soundSource.IsCrossfadeMusic)
+                        soundSource.CrossfadeTo(0f, CrossfadeOutOnPlaySound);
+                    else
+                        soundSource.StopFade();
                 }
             }
 
@@ -114,7 +122,7 @@ namespace Systems
             {
                 ref SoundSourceContainer soundSource = ref soundSources[i];
 
-                if (!soundSource.IsBusy && !soundSource.OnFade)
+                if (!soundSource.IsBusy && !soundSource.IsPending && !soundSource.OnFade && !soundSource.OnCrossfade)
                 {
                     var source = soundSource.AudioSource;
                     soundSource.IsRepeatable = playAudioCommand.IsRepeatable;
@@ -129,6 +137,100 @@ namespace Systems
                     return;
                 }
             }
+        }
+
+        public void CommandGlobalReact(CrossfadeMusicCommand command)
+        {
+            if (IsDisposed)
+                return;
+
+            var seconds = Mathf.Max(0f, command.Seconds);
+            var canPlay = command.Clip != null && volumeComponent.IsSoundOn;
+            SoundSourceContainer kept = null;
+
+            for (int i = 0; i < soundSources.Count; i++)
+            {
+                var source = soundSources[i];
+
+                if (source.AudioType != SoundType.Music || source.Owner != command.Owner || source.AudioSource.clip == null || source.OnFade)
+                    continue;
+
+                var sounds = source.AudioSource.isPlaying || source.IsPending;
+
+                if (canPlay && kept == null && sounds && source.AudioSource.clip == command.Clip)
+                {
+                    kept = source;
+                    source.IsRepeatable = command.IsRepeatable;
+                    source.AudioSource.loop = command.IsRepeatable;
+                    source.CrossfadeTo(1f, seconds);
+                }
+                else if (sounds)
+                {
+                    source.CrossfadeTo(0f, seconds);
+                }
+                else
+                {
+                    source.Stop();
+                }
+            }
+
+            isDirty = true;
+
+            if (!canPlay || kept != null)
+                return;
+
+            for (int i = 0; i < soundSources.Count; i++)
+            {
+                var source = soundSources[i];
+
+                if (source.IsBusy || source.IsPending || source.OnFade || source.OnCrossfade)
+                    continue;
+
+                var audio = source.AudioSource;
+                source.IsBusy = true;
+                source.IsCrossfadeMusic = true;
+                source.IsRepeatable = command.IsRepeatable;
+                source.Owner = command.Owner;
+                source.AudioType = SoundType.Music;
+                source.Weight = seconds > 0f ? 0f : 1f;
+                source.CrossfadeTo(1f, seconds);
+                audio.clip = command.Clip;
+                audio.loop = command.IsRepeatable;
+                source.UpdateVolume(volumeComponent);
+                audio.Play();
+                source.StartAt = Mathf.Clamp(command.StartAt, 0f, Mathf.Max(0f, command.Clip.length - 0.05f));
+                source.PendingUntil = Time.unscaledTime + PendingStartSeconds;
+
+                if (source.StartAt > 0f)
+                    audio.time = source.StartAt;
+
+                return;
+            }
+
+            Debug.LogError($"[SoundGlobalSystem] no free AudioSource for the music {command.Clip.name}: add sources to the sound actor");
+        }
+
+        public float Request(GetMusicLeftCommand command)
+        {
+            for (int i = 0; i < soundSources.Count; i++)
+            {
+                var source = soundSources[i];
+                var audio = source.AudioSource;
+
+                if (source.AudioType != SoundType.Music || source.Owner != command.Owner || audio.clip == null)
+                    continue;
+
+                if (source.OnFade || (source.OnCrossfade && source.WeightTarget <= 0f))
+                    continue;
+
+                if (audio.isPlaying)
+                    return audio.loop ? float.PositiveInfinity : Mathf.Max(0f, audio.clip.length - audio.time);
+
+                if (source.IsPending)
+                    return audio.loop ? float.PositiveInfinity : Mathf.Max(0f, audio.clip.length - source.StartAt);
+            }
+
+            return 0f;
         }
 
         public void StopAllFromSource(Guid owner)
@@ -225,6 +327,14 @@ namespace Systems
             {
                 var s = soundSources[i];
 
+                if (s.OnCrossfade)
+                {
+                    if (s.StepCrossfade(Time.unscaledDeltaTime, volumeComponent))
+                        isDirty = true;
+
+                    continue;
+                }
+
                 if (s.OnFade)
                 {
                     s.Progress -= Time.deltaTime;
@@ -254,9 +364,19 @@ namespace Systems
         public bool OnFade;
         public float Progress;
 
+        public bool OnCrossfade;
+        public bool IsCrossfadeMusic;
+        public float Weight = 1f;
+        public float WeightTarget = 1f;
+        public float WeightSeconds;
+        public float StartAt;
+        public float PendingUntil;
+
         private bool isBusy;
 
         public bool IsBusy { get => isBusy && AudioSource.isPlaying; set => isBusy = value; }
+
+        public bool IsPending => isBusy && !AudioSource.isPlaying && Time.unscaledTime < PendingUntil;
 
         public SoundSourceContainer(AudioSource audioSource)
         {
@@ -269,8 +389,41 @@ namespace Systems
             OnFade = true;
         }
 
+        public void CrossfadeTo(float target, float seconds)
+        {
+            WeightTarget = target;
+            WeightSeconds = Mathf.Max(0f, seconds);
+            OnCrossfade = true;
+
+            if (WeightSeconds <= 0f)
+                Weight = target;
+        }
+
+        public bool StepCrossfade(float deltaTime, SoundVolumeComponent volumeComponent)
+        {
+            var step = WeightSeconds > 0f ? Mathf.Max(0f, deltaTime) / WeightSeconds : 1f;
+            Weight = Mathf.MoveTowards(Weight, WeightTarget, step);
+            UpdateVolume(volumeComponent);
+
+            if (!Mathf.Approximately(Weight, WeightTarget))
+                return true;
+
+            OnCrossfade = false;
+
+            if (WeightTarget <= 0f)
+                Stop();
+
+            return false;
+        }
+
         public void Stop()
         {
+            OnCrossfade = false;
+            IsCrossfadeMusic = false;
+            Weight = 1f;
+            WeightTarget = 1f;
+            StartAt = 0f;
+            PendingUntil = 0f;
             AudioSource.Stop();
             AudioSource.clip = null;
             Owner = Guid.Empty;
@@ -297,7 +450,7 @@ namespace Systems
                     AudioSource.volume = volumeComponent.SoundVolume * volumeComponent.MasterVolume;
                     break;
                 case SoundType.Music:
-                    AudioSource.volume = volumeComponent.MusicVolume * volumeComponent.MasterVolume;
+                    AudioSource.volume = volumeComponent.MusicVolume * volumeComponent.MasterVolume * Weight;
                     break;
             }
         }
